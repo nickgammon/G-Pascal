@@ -71,13 +71,27 @@ exp_neq:
   bne exp_true
   bra exp_false
 
-exp_less_than:
+;
+;  signed compare of VALUE with VALUE2: does VALUE - VALUE2 (via exp_subtract)
+;   and then corrects the N flag for signed overflow (true sign is N xor V).
+;   On return: N set if VALUE < VALUE2, Z set if the high-order byte is zero
+;   (and always clear if overflow occurred), Y = low byte, X = middle byte.
+;
+exp_compare:
   jsr exp_subtract
+  bvc exp_compare_done  ; no overflow, N is correct
+  eor #$80              ; overflow, so the sign is wrong: flip it
+  ora #1                ; the values are not equal, so make sure Z is clear
+exp_compare_done:
+  rts
+
+exp_less_than:
+  jsr exp_compare
   bmi exp_true
   bpl exp_false
 
 exp_greater_than:
-  jsr exp_subtract
+  jsr exp_compare
   bmi exp_false
   bne exp_true
   tya
@@ -87,7 +101,7 @@ exp_greater_than:
   bpl exp_false
 
 exp_leq:
-  jsr exp_subtract
+  jsr exp_compare
   bmi exp_true
   bne exp_false
   tya
@@ -97,7 +111,7 @@ exp_leq:
   bpl exp_true
 
 exp_geq:
-  jsr exp_subtract
+  jsr exp_compare
   bmi exp_false
   bpl exp_true
 
@@ -321,12 +335,13 @@ exp_fix_sign:
   sec                         ; subtract result from zero
   lda  #0
   sbc  RES
-  tax
+  sta  RES
   lda  #0
   sbc  RES+1
-  tay
+  sta  RES+1
   lda  #0
   sbc  RES+2
+  sta  RES+2
 exp_fix_sign_done:
   rts
 
@@ -431,7 +446,13 @@ exp_divide_subtraction_positive:
   sta  VALUE+2
   rts
 
+;
+;  modulo: remainder of VALUE / VALUE2, store result in VALUE
+;   the result has the same sign as the dividend (VALUE), eg. -7 mod 3 = -1
+;
 exp_modulo:
+  lda VALUE+2    ; remember the sign of the dividend
+  pha            ;  (if exp_divide errors, the stack is reset by RESTART)
   jsr exp_divide
   lda REMAIN
   sta VALUE
@@ -439,4 +460,8 @@ exp_modulo:
   sta VALUE+1
   lda REMAIN+2
   sta VALUE+2
+  pla
+  bpl exp_modulo_done
+  jmp exp_negate_val  ; dividend was negative, so negate the result
+exp_modulo_done:
   rts
