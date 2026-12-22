@@ -48,7 +48,7 @@
 ;
 ; Warnings: * Functions which do not assign to the function return value give undefined results.
 ;           * Multiplication discards high-order bits if result is too large.
-;           * Divide remainder is always positive (ie. MOD always gives a positive result, regardless of operand signs)
+;           * MOD gives a result with the same sign as the dividend (eg. -7 mod 3 = -1, 7 mod -3 = 1), and DIV truncates towards zero
 ;           * Function arguments are always integers and always return an integer.
 ;           * One to three-byte strings can be used as integer constants
 ;               eg. a := "abc"; write (a);   --> Result: 6513249 (ie. 0x636261 or "abc")
@@ -1146,7 +1146,11 @@ CASE7    LDA  #0
 CASE2    =  *
          LDA  #PCODE_MOV  ; make copy of selector:  MOV       Copy (sp) to (sp + 1)
          JSR  GENNOP
+         LDA  COUNT1     ; save COUNT1: a function call in the label expression
+         PHA             ;  changes it (it counts the arguments there)
          JSR  GETEXPR    ; next expression to compare
+         PLA
+         STA  COUNT1
          LDA  #PCODE_EQL       ;  EQL       Test (sp - 1) == (sp)
          JSR  GENNOP
          LDA  token_type
@@ -1276,12 +1280,35 @@ FOR4     JSR  GENNOP
          JSR  GET_LEV
          JSR  GET_DAT
          JSR  GET_OFF
+         PLA
+         STA  COUNT1
+;
+;  If the loop variable now equals the limit the loop is finished: exit
+;   BEFORE incrementing it, otherwise a limit of 8388607 (or -8388608 for
+;   DOWNTO) would wrap around and the loop would never end.
+;   Generates: MOV, LOD var, EQL, JM1 exit
+;
+         LDA  #PCODE_MOV       ; MOV      Copy (sp) to (sp + 1) - copy the limit
+         JSR  GENNOP
+         LDA  DATTYP
+         CLC
+         ADC  #PCODE_LOD       ; LOD      Load integer onto stack (or LODC)
+         JSR  GENADR
+         LDA  #PCODE_EQL       ; EQL      Test (sp - 1) == (sp)
+         JSR  GENNOP
+         LDA  #FOR_EXIT_SKIP   ; jump straight to the loop exit
+         STA  OPND
+         LDA  #0
+         STA  OPND+1
+         LDA  #PCODE_JM1       ; JM1      Jump if (sp) not zero
+         JSR  GENJMP
+;
+;  increment (or decrement) the loop variable and go back to the test
+;
          LDA  DATTYP
          CLC
          ADC  #PCODE_LOD       ; LOD      Load integer onto stack
          JSR  GENADR
-         PLA
-         STA  COUNT1
          LDA  #PCODE_INC     ; INC      Increment (sp) by 1
          LDX  COUNT1
          BEQ  FOR5
@@ -1299,6 +1326,13 @@ FOR5     JSR  GENNOP
          JSR  GENRJMP
          JSR  WRKD_WRK
          JSR  FIXAD
+;
+;  Size of the code from the JM1 above to the loop exit, as a relative jump:
+;   JM1 (3) + LOD (4) + INC/DEC (1) + STO (4) + JMP (3) = 15 bytes
+;   If the code generated between them changes, this must be changed too.
+;
+FOR_EXIT_SKIP = 15
+
 FOR6     LDA  #$FF
          STA  OPND+1
          LDA  #$FD

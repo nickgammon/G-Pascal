@@ -1,0 +1,49 @@
+insert
+var i, n, r : integer;
+c : char;
+function add (a, b);
+begin add := a + b end;
+begin
+  { case label that calls a function (used to corrupt the compile) }
+  r := 0;
+  for i := 1 to 4 do
+    case i of
+      1: r := r + 1;
+      add (1, 1): r := r + 20;
+      abs (-3): r := r + 300
+    else r := r + 4000
+    end;
+  writeln ("case with function labels = ", r, "   (expect 4321)");
+  { ordinary loops }
+  n := 0;
+  for i := 1 to 10 do n := n + i;
+  writeln ("sum 1 to 10 = ", n, "   (expect 55)");
+  writeln ("i after loop = ", i, "   (expect 10)");
+  n := 0;
+  for i := 5 downto 1 do n := n * 10 + i;
+  writeln ("5 downto 1 digits = ", n, "   (expect 54321)");
+  n := 0;
+  for i := 3 to 2 do n := n + 1;
+  writeln ("empty loop count = ", n, "   (expect 0)");
+  n := 0;
+  for i := 7 to 7 do n := n + 1;
+  writeln ("single loop count = ", n, "   (expect 1)");
+  n := 0;
+  for c := 65 to 70 do n := n + 1;
+  writeln ("char loop count = ", n, "   (expect 6)");
+  { loops at the ends of the integer range (used to never end) }
+  n := 0;
+  for i := 8388605 to 8388607 do n := n + 1;
+  writeln ("loop to max count = ", n, "   (expect 3)");
+  n := 0;
+  for i := -8388606 downto -8388607 - 1 do n := n + 1;
+  writeln ("downto min count = ", n, "   (expect 3)");
+  { nested loops }
+  n := 0;
+  for i := 1 to 3 do
+    for r := 1 to 4 do n := n + 1;
+  writeln ("nested loop count = ", n, "   (expect 12)")
+end.
+`
+compile
+run

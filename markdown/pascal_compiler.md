@@ -438,7 +438,8 @@ put BEGIN ... END around them.
 * Functions which do not assign to the function return value return zero.
 * Variables are not initialised and therefore their initial contents are undefined.
 * Multiplication discards high-order bits if the result is too large.
-* Divide remainder is always positive (ie. MOD always gives a positive result, regardless of operand signs)
+* MOD gives a result with the same sign as the dividend (eg. -7 mod 3 = -1, and 7 mod -3 = 1). DIV truncates towards zero (eg. -7 div 2 = -3).
+* After a FOR loop finishes normally, the loop variable is equal to the final value (eg. after `for i := 1 to 10 do ...` the value of i is 10).
 * Function arguments are always integers and always return an integer.
 * Divide-by-zero raises an error and stops execution. Check for a zero divisor if you don't want that to happen.
 * One to three-byte strings can be used as integer constants

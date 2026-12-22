@@ -304,7 +304,8 @@ end.</code></pre></li>
 <li><p>Functions which do not assign to the function return value return zero.</p></li>
 <li><p>Variables are not initialised and therefore their initial contents are undefined.</p></li>
 <li><p>Multiplication discards high-order bits if the result is too large.</p></li>
-<li><p>Divide remainder is always positive (ie. MOD always gives a positive result, regardless of operand signs)</p></li>
+<li><p>MOD gives a result with the same sign as the dividend (eg. -7 mod 3 = -1, and 7 mod -3 = 1). DIV truncates towards zero (eg. -7 div 2 = -3).</p></li>
+<li><p>After a FOR loop finishes normally, the loop variable is equal to the final value (eg. after <code>for i := 1 to 10 do ...</code> the value of i is 10).</p></li>
 <li><p>Function arguments are always integers and always return an integer.</p></li>
 <li><p>Divide-by-zero raises an error and stops execution. Check for a zero divisor if you don’t want that to happen.</p></li>
 <li><p>One to three-byte strings can be used as integer constants</p>
