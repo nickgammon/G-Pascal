@@ -1,0 +1,11 @@
+insert
+var a, b : integer;
+begin
+  a := -7; b := 0;
+  writeln (a mod b);
+end.
+`
+compile
+run
+
+run

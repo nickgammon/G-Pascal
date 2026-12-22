@@ -1,0 +1,21 @@
+insert
+var a, b : integer;
+begin
+  a := -3; b := 4;
+  writeln ("-3 * 4 = ", a * b, "   (expect -12)");
+  a := 12; b := -4;
+  writeln ("12 div -4 = ", a div b, "   (expect -3)");
+  a := -7; b := 2;
+  writeln ("-7 div 2 = ", a div b, "   (expect -3)");
+  a := -7; b := 3;
+  writeln ("-7 mod 3 = ", a mod b, "   (expect -1)");
+  a := 0; b := -8388607 - 1;
+  writeln ("0 < -8388608 = ", a < b, "   (expect 0)");
+  a := 8388607; b := -1;
+  writeln ("8388607 > -1 = ", a > b, "   (expect 1)");
+  a := 6; b := 7;
+  writeln ("6 * 7 = ", a * b, "   (expect 42)");
+end.
+`
+compile
+run
