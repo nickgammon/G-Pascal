@@ -1,0 +1,24 @@
+insert
+short
+a much longer line of text here
+mid
+`
+insert 1
+inserted after one
+`
+insert end
+last line
+`
+insert
+first line
+`
+list
+delete 3-4
+list
+replace /line/LINE/g
+replace /LINE/l/g
+replace /l/a bigger replacement/
+list
+find //
+find /zz
+zzz

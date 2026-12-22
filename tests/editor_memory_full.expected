@@ -1,0 +1,13 @@
+# memory fills during insert: the existing lines must survive, and the
+# source must not go past HIGHEST_RAM ($3FFF)
+Memory full - press Esc
+Source ends   at $3fff
+ 241 LINE-ONE
+ 243 LINE-THREE
+3 found
+# a replace that would not fit is refused
+Memory full - replace stopped
+# a shorter replace frees room, then a longer one that fits works
+ 242 L2
+ 242 LINE2
+Source ends   at $3ffc

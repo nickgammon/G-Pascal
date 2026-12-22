@@ -1,0 +1,10 @@
+# 'ab', newline, 'c', backspace, end: only one line (bug gave an extra blank
+# line). Lines are not checked in order, so "1 deleted." is what catches it.
+Source lines:  1
+1 deleted.
+# 'x', backspace, end: nothing inserted
+Source lines:  0
+# backspace mid-line, and backspace cannot go back over a newline
+   1 abd
+   2 ef
+   3 g

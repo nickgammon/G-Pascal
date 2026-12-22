@@ -303,10 +303,13 @@ editor_get_number_not_identifier:
   bne editor_bad_number
 ;
 ;  go back one character, we need get_token to find this again later
+;   (16-bit decrement: borrow from the high byte if the low byte is zero)
 ;
-  dec token_start
-  bne editor_get_number_none
+  lda token_start
+  bne editor_get_number_back_one
   dec token_start+1
+editor_get_number_back_one:
+  dec token_start
   bra editor_get_number_none
 
 editor_get_number_ok:
@@ -431,10 +434,13 @@ editor_get_range:
 
 ;
 ;  go back one character, we need get_token to find this again later
+;   (16-bit decrement: borrow from the high byte if the low byte is zero)
 ;
-  dec token_start
-  bne editor_get_range_done
+  lda token_start
+  bne editor_get_range_back_one
   dec token_start+1
+editor_get_range_back_one:
+  dec token_start
   bra editor_get_range_done
 
 editor_get_range_hyphen:
@@ -601,7 +607,8 @@ editor_list_got_from_point:
 ;  Now find closing delimiter by a simple scan as we will pass who-knows-what on the way
 ;
   ldx find_from
-editor_find_second_delimiter_loop:
+  dex             ; the loop increments first, so start at find_from itself
+editor_find_second_delimiter_loop:          ;  (so an empty target is detected)
   inx
   lda INBUF,x
   beq editor_no_closing_delimiterJ
@@ -1071,6 +1078,23 @@ editor_do_replace:
 
   lda rep_diff+1
   bmi editor_do_replace_smaller
+;
+;  replacing with a larger string: make sure the source will still fit,
+;   ie. (end of source) + rep_diff <= HIGHEST_RAM
+;
+  clc
+  lda PCODE
+  adc rep_diff
+  tax
+  lda PCODE+1
+  adc rep_diff+1
+  cmp #>HIGHEST_RAM
+  bcc editor_do_replace_fits     ; high byte lower: fits
+  bne editor_replace_memory_full ; high byte higher: does not fit
+  cpx #<HIGHEST_RAM
+  beq editor_do_replace_fits
+  bcs editor_replace_memory_full ; low byte higher: does not fit
+editor_do_replace_fits:
   jsr moveup      ; replacing with larger string
   bra editor_do_replace_copy_done
 
@@ -1086,6 +1110,18 @@ editor_do_replace_copy_done:
   pla
   sta  PCODE
   jmp  editor_easy_replace    ; now move in new string
+
+replace_memory_full_message asciiz "\nMemory full - replace stopped\n"
+
+;
+;  no room to make the replacement: earlier replacements stay done, this
+;   one (and any later ones) are not made; main_prompt resets the stack
+;
+editor_replace_memory_full:
+  lda #<replace_memory_full_message
+  ldx #>replace_memory_full_message
+  jsr print
+  jmp main_prompt
 
 
 load_message asciiz "Enter source, terminate with Esc\n"
@@ -1148,10 +1184,21 @@ editor_insert_common:
   lda #<HIGHEST_RAM
   sbc mem_move_len
   sta mem_move_dest
-  sta insert_limit
   lda #>HIGHEST_RAM
   sbc mem_move_len+1
   sta mem_move_dest+1
+
+;
+;  insert_limit is one byte below the moved source, so that there is always
+;   room for a final newline: typed characters must stay below insert_limit
+;   (calculated now because moveup changes mem_move_dest)
+;
+  sec
+  lda mem_move_dest
+  sbc #1
+  sta insert_limit
+  lda mem_move_dest+1
+  sbc #0
   sta insert_limit+1
 
 ;
@@ -1218,21 +1265,30 @@ editor_insert_no_line_number:
   bne  editor_insert_not_newline
   inc  current_line+1
 editor_insert_not_newline:
+;
+;  check there is room for this character BEFORE storing it:
+;   we need PCODE < insert_limit (16-bit unsigned compare)
+;
+  pha
+  lda  PCODE+1
+  cmp  insert_limit+1
+  bne  editor_insert_check_room  ; high bytes differ: carry set if PCODE is higher
+  lda  PCODE
+  cmp  insert_limit              ; high bytes same: compare low bytes
+editor_insert_check_room:
+  bcs  editor_insert_no_room     ; PCODE >= insert_limit: no room
+  pla
   sta  (PCODE),y
   tax                ; for detecting final newline
   inc  PCODE
-  bne  editor_insert_loop1
+  bne  editor_insert_loopJ
   inc  PCODE+1
+editor_insert_loopJ:
+  jmp  editor_insert_loop
 
-editor_insert_loop1:
-  lda  insert_limit+1
-  cmp  PCODE+1
-  bcs  editor_insert_loop   ; carry is SET if we didn't borrow
-  bne  editor_too_full
-  lda  insert_limit
-  cmp  PCODE
-  beq  editor_too_full
-  bra  editor_insert_loop
+editor_insert_no_room:
+  pla
+  jmp  editor_too_full
 
 ;
 ;  backspace reduces our pointer by one, unless we are at the start
@@ -1253,17 +1309,39 @@ editor_insert_backspace_not_at_start:
   lda PCODE+1
   sbc #0
   sta PCODE+1
-  lda (PCODE),y
-  tax                      ; this is now the last character we inserted
+  lda (PCODE),y            ; the character being deleted
 ;
 ;  however we don't want them backspacing over a previous line, so if we detect a newline
 ;  just go back up and put it back (and increment PCODE back to where it was)
 ;
   cmp #NL
   beq editor_insert_not_newline
-  bra editor_insert_loop
+;
+;  X must be the last character still inserted (the one before PCODE),
+;   or zero if nothing is left, so that the final newline is handled correctly
+;
+  ldx #0
+  lda PCODE
+  cmp this_line_addr
+  bne editor_insert_backspace_get_previous
+  lda PCODE+1
+  cmp this_line_addr+1
+  beq editor_insert_loopJ   ; back at the start: nothing inserted (X = 0)
+editor_insert_backspace_get_previous:
+  sec                       ; mem_move_src is not used until insertion is done
+  lda PCODE
+  sbc #1
+  sta mem_move_src
+  lda PCODE+1
+  sbc #0
+  sta mem_move_src+1
+  lda (mem_move_src),y
+  tax
+  jmp editor_insert_loop
 
 editor_insert_done:
+  ldy #0         ; needed for sta (PCODE),y below: we may come here from
+                 ;  editor_too_full, after print has changed Y
   txa
   beq editor_insert_done_with_newline   ; nothing got inserted at all
   cmp #NL
@@ -1289,9 +1367,12 @@ editor_insert_done_with_newline:
   lda PCODE+1
   sta mem_move_dest+1
 
+  clc                  ; the moved source starts just above insert_limit
   lda insert_limit
+  adc #1
   sta mem_move_src
   lda insert_limit+1
+  adc #0
   sta mem_move_src+1
 
   jsr movedown

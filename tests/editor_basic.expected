@@ -1,0 +1,21 @@
+# inserting lines of different lengths at the start, middle and end
+   1 first line
+   2 short
+   3 inserted after one
+   4 a much longer line of text here
+   5 mid
+   6 last line
+# deleting a range
+2 deleted.
+   3 mid
+   4 last line
+# global replace: longer, then shorter, then first match per line only
+   1 first LINE
+   4 last LINE
+   4 last l
+   1 first a bigger replacement
+   4 a bigger replacementast l
+2 found
+# find with an empty target, and with no closing delimiter
+Target string empty
+No closing delimiter

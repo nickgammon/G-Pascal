@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-#  Run the Pascal test programs in the PC emulator.
+#  Run the Pascal and editor tests in the PC emulator.
 #
 #  Assembles an EMULATOR = 1 build of src/ into a temporary folder (the repo
 #  is not changed), then feeds each test's keystrokes to the emulator.
@@ -10,11 +10,18 @@
 #    EMULATOR  path to the built emulator  (default: emulator on PATH)
 #
 #  Example:
-#    VASM=~/vasm/vasm6502_oldstyle EMULATOR=~/emu/emulator tests/run_pascal_tests.sh
+#    VASM=~/vasm/vasm6502_oldstyle EMULATOR=~/emu/emulator tests/run_emulator_tests.sh
 #
-#  Test files are keystrokes for the editor: Insert the source, end it with
-#  a backtick (the EMULATOR build's end-of-input key), then compile and run.
-#  Output lines of the form "... = <value>   (expect <value>)" are checked.
+#  Test files are keystrokes typed at the G-Pascal prompt. Source entered
+#  with Insert ends with a backtick (the EMULATOR build's end-of-input key).
+#
+#  Pascal tests (*_test.txt): compile and run a program; output lines of the
+#   form "... = <value>   (expect <value>)" are checked.
+#
+#  Editor tests (editor_*.txt): end with a line "zzz" (an unknown command, used
+#   to mark the end of the output). Every line of editor_*.expected (except
+#   blank lines and # comments) must appear as a whole line of the output,
+#   after any leading ": " prompts are removed.
 #
 
 set -u
@@ -75,8 +82,35 @@ else
   failed=1
 fi
 
+#  editor tests: keep output up to the "zzz" unknown-command marker, remove
+#   leading prompts, then look for each expected line
+for t in "$TESTS"/editor_*.txt; do
+  name=$(basename "$t" .txt)
+  expected="$TESTS/$name.expected"
+  if [ ! -f "$expected" ]; then
+    echo "FAIL $name: no $name.expected file"
+    failed=1
+    continue
+  fi
+  out=$( cd "$BUILD" && timeout 30 "$EMULATOR" < "$t" 2>&1 \
+         | sed '/Unknown command/q' | sed -E 's/^(: )+//' )
+  ok=1
+  while IFS= read -r want; do
+    case "$want" in ''|'#'*) continue ;; esac
+    if ! grep -qxF -- "$want" <<< "$out"; then
+      echo "FAIL $name: missing line: '$want'"
+      ok=0
+    fi
+  done < "$expected"
+  if [ $ok -eq 1 ]; then
+    echo "ok   $name"
+  else
+    failed=1
+  fi
+done
+
 if [ $failed -ne 0 ]; then
   echo "FAILED"
   exit 1
 fi
-echo "All Pascal tests passed"
+echo "All emulator tests passed"

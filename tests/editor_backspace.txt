@@ -1,0 +1,15 @@
+insert
+ab
+c`
+info
+delete 1-end
+insert
+x`
+info
+insert
+abcd
+ef
+g
+`
+list
+zzz
